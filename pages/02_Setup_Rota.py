@@ -5,7 +5,7 @@ import streamlit as st
 from datetime import date, timedelta
 from components.auth_guard import require_login
 from components.sidebar import render_sidebar
-from services.auth_service import get_current_user
+from services.auth_service import get_current_user, get_department_id
 from services.rota_service import (
     list_rota_periods,
     create_rota_period,
@@ -17,7 +17,7 @@ require_login()
 render_sidebar()
 
 user = get_current_user()
-dept_id = (user.user_metadata or {}).get("department_id", "")
+dept_id = get_department_id()
 
 st.title("📅 Rota Periods")
 st.caption("Define the time window for each rota. Each period can be drafted, generated, and finalised independently.")

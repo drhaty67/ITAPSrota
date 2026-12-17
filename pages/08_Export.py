@@ -7,7 +7,7 @@ from collections import defaultdict
 from components.auth_guard import require_login
 from components.sidebar import render_sidebar
 from components.rota_grid import render_rota_grid, build_assignment_map
-from services.auth_service import get_current_user
+from services.auth_service import get_current_user, get_department_id
 from services.rota_service import get_rota_period, get_assignments
 from services.staff_service import list_consultants
 from services.shift_service import list_shifts
@@ -17,7 +17,7 @@ require_login()
 render_sidebar()
 
 user = get_current_user()
-dept_id = (user.user_metadata or {}).get("department_id", "")
+dept_id = get_department_id()
 active_period_id = st.session_state.get("active_rota_period_id")
 
 st.title("📥 Export Rota")

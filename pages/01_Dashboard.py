@@ -11,7 +11,7 @@ import streamlit as st
 from collections import defaultdict
 from components.auth_guard import require_login
 from components.sidebar import render_sidebar
-from services.auth_service import get_current_user
+from services.auth_service import get_current_user, get_department_id, get_full_name
 from services.rota_service import list_rota_periods, get_assignments
 from services.staff_service import list_consultants
 from services.shift_service import list_shifts
@@ -21,9 +21,8 @@ require_login()
 render_sidebar()
 
 user = get_current_user()
-metadata = user.user_metadata or {}
-full_name = metadata.get("full_name", user.email)
-dept_id   = metadata.get("department_id", "")
+full_name = get_full_name() or (user.user_metadata or {}).get("full_name", user.email)
+dept_id   = get_department_id()
 
 st.title("🏠 Dashboard")
 st.caption(f"Welcome back, **{full_name}**")

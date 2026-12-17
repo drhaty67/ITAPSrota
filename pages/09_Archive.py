@@ -7,7 +7,7 @@ import json
 from components.auth_guard import require_login
 from components.sidebar import render_sidebar
 from components.rota_grid import render_rota_grid
-from services.auth_service import get_current_user
+from services.auth_service import get_current_user, get_department_id
 from services.rota_service import get_rota_period
 from services.archive_service import archive_and_redraft, list_archives, get_archive
 from services.staff_service import list_consultants
@@ -16,7 +16,7 @@ require_login()
 render_sidebar()
 
 user = get_current_user()
-dept_id = (user.user_metadata or {}).get("department_id", "")
+dept_id = get_department_id()
 active_period_id = st.session_state.get("active_rota_period_id")
 
 st.title("🗄️ Archive & Redraft")

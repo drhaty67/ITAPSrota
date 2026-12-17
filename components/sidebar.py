@@ -5,7 +5,7 @@ Renders the user's name, department, role badge, and logout button.
 Call render_sidebar() near the top of every protected page (after require_login).
 """
 import streamlit as st
-from services.auth_service import get_current_user, get_current_role, logout
+from services.auth_service import get_current_user, get_current_role, logout, get_department_id, get_full_name
 
 
 def render_sidebar() -> None:
@@ -13,10 +13,9 @@ def render_sidebar() -> None:
     if not user:
         return
 
-    metadata = user.user_metadata or {}
-    full_name = metadata.get("full_name", user.email)
+    full_name = get_full_name() or (user.user_metadata or {}).get("full_name", user.email)
     role = get_current_role()
-    dept_id = metadata.get("department_id", "")
+    dept_id = get_department_id()
 
     with st.sidebar:
         st.markdown("## 🏥 ITAPSrota")
@@ -27,7 +26,6 @@ def render_sidebar() -> None:
         st.markdown(f"**{full_name}**")
         st.caption(role_badge)
         if dept_id:
-            # Fetch department name
             try:
                 from services.supabase_client import get_supabase
                 dept_rows = get_supabase().table("departments").select("name").eq(

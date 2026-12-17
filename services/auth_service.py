@@ -4,6 +4,9 @@ Authentication service.
 Handles login, logout, password reset and session restoration.
 Role is read from user_metadata which is ONLY writable via the Admin API
 (service role key) — never from the browser or client-side code.
+
+department_id is stored in admin_profiles (database), not in user_metadata.
+get_department_id() fetches it once per session and caches it in session_state.
 """
 import streamlit as st
 from services.supabase_client import get_supabase
@@ -26,6 +29,9 @@ def login(email: str, password: str) -> bool:
         )
         st.session_state["user"] = response.user
         st.session_state["session"] = response.session
+        # Clear any stale cached profile data from a previous session
+        st.session_state.pop("dept_id", None)
+        st.session_state.pop("full_name", None)
         return True
     except Exception as e:
         st.error(f"Login failed: {e}")
@@ -38,7 +44,8 @@ def logout() -> None:
         get_supabase().auth.sign_out()
     except Exception:
         pass
-    for key in ["user", "session"]:
+    for key in ["user", "session", "dept_id", "full_name",
+                "active_rota_period_id", "active_rota_period_label"]:
         st.session_state.pop(key, None)
     st.rerun()
 
@@ -83,6 +90,47 @@ def get_current_role() -> str:
     return metadata.get("role", "admin")
 
 
+def get_department_id() -> str:
+    """
+    Return the department_id for the logged-in admin.
+
+    Fetches from admin_profiles on first call per session, then caches
+    in st.session_state["dept_id"] to avoid repeated DB round-trips.
+
+    Returns an empty string if the profile row does not exist yet
+    (e.g. a super_admin without a department).
+    """
+    if "dept_id" in st.session_state:
+        return st.session_state["dept_id"]
+
+    user = get_current_user()
+    if user is None:
+        return ""
+
+    try:
+        rows = get_supabase().table("admin_profiles").select(
+            "department_id, full_name"
+        ).eq("id", str(user.id)).execute().data
+    except Exception:
+        return ""
+
+    if rows and rows[0].get("department_id"):
+        st.session_state["dept_id"] = rows[0]["department_id"]
+        st.session_state["full_name"] = rows[0].get("full_name", "")
+        return st.session_state["dept_id"]
+
+    return ""
+
+
+def get_full_name() -> str:
+    """Return the admin's display name from their profile."""
+    if "full_name" in st.session_state:
+        return st.session_state["full_name"]
+    # Trigger the profile fetch which also caches full_name
+    get_department_id()
+    return st.session_state.get("full_name", "")
+
+
 def restore_session() -> None:
     """
     Re-attach the stored JWT to the Supabase client on each page load.
@@ -96,6 +144,6 @@ def restore_session() -> None:
             )
         except Exception:
             # Token expired — force re-login
-            for key in ["user", "session"]:
+            for key in ["user", "session", "dept_id", "full_name"]:
                 st.session_state.pop(key, None)
             st.rerun()

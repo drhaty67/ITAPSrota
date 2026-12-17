@@ -5,14 +5,14 @@ import streamlit as st
 from datetime import time
 from components.auth_guard import require_login
 from components.sidebar import render_sidebar
-from services.auth_service import get_current_user
+from services.auth_service import get_current_user, get_department_id
 from services.shift_service import list_shifts, create_shift, update_shift, delete_shift
 
 require_login()
 render_sidebar()
 
 user = get_current_user()
-dept_id = (user.user_metadata or {}).get("department_id", "")
+dept_id = get_department_id()
 
 st.title("⏰ Configure Shifts")
 st.caption("Define the shift types used in your rotas (e.g. A = Day, B = Night).")

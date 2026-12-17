@@ -4,7 +4,7 @@ Admin: Define rota scheduling rules.
 import streamlit as st
 from components.auth_guard import require_login
 from components.sidebar import render_sidebar
-from services.auth_service import get_current_user
+from services.auth_service import get_current_user, get_department_id
 from services.rule_service import list_rules, create_rule, update_rule, delete_rule
 from services.shift_service import list_shifts
 
@@ -12,7 +12,7 @@ require_login()
 render_sidebar()
 
 user = get_current_user()
-dept_id = (user.user_metadata or {}).get("department_id", "")
+dept_id = get_department_id()
 
 st.title("📏 Configure Rota Rules")
 st.caption(
