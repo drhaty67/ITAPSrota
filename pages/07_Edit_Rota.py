@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from components.auth_guard import require_login
 from components.sidebar import render_sidebar
 from services.auth_service import get_current_user, get_department_id
+from services.dept_service import staff_label_plural
 from services.rota_service import (
     get_rota_period,
     get_assignments,
@@ -25,7 +26,8 @@ require_login()
 render_sidebar()
 
 user = get_current_user()
-dept_id = get_department_id()
+dept_id  = get_department_id()
+label_pl = staff_label_plural(dept_id)
 active_period_id = st.session_state.get("active_rota_period_id")
 
 st.title("✏️ Edit Rota")
@@ -46,7 +48,7 @@ rules = list_rules(dept_id)
 no_weekends_map = {c["id"]: c.get("no_weekends", False) for c in consultants}
 
 if not consultants or not shifts:
-    st.warning("Please configure consultants and shifts before editing.")
+    st.warning(f"Please configure {label_pl.lower()} and shifts before editing.")
     st.stop()
 
 assignments_raw = get_assignments(active_period_id)

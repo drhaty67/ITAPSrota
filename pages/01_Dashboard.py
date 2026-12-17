@@ -12,6 +12,7 @@ from collections import defaultdict
 from components.auth_guard import require_login
 from components.sidebar import render_sidebar
 from services.auth_service import get_current_user, get_department_id, get_full_name
+from services.dept_service import staff_label, staff_label_plural
 from services.rota_service import list_rota_periods, get_assignments
 from services.staff_service import list_consultants
 from services.shift_service import list_shifts
@@ -23,6 +24,7 @@ render_sidebar()
 user = get_current_user()
 full_name = get_full_name() or (user.user_metadata or {}).get("full_name", user.email)
 dept_id   = get_department_id()
+label     = staff_label(dept_id)
 
 st.title("🏠 Dashboard")
 st.caption(f"Welcome back, **{full_name}**")
@@ -92,7 +94,7 @@ else:
 
         rows = []
         for c in consultants:
-            row = {"Consultant": c["full_name"]}
+            row = {label: c["full_name"]}
             total = 0
             for code in shift_codes:
                 cnt = counts.get((c["id"], code), 0)

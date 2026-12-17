@@ -8,6 +8,7 @@ from components.auth_guard import require_login
 from components.sidebar import render_sidebar
 from components.rota_grid import render_rota_grid, build_assignment_map
 from services.auth_service import get_current_user, get_department_id
+from services.dept_service import staff_label
 from services.rota_service import get_rota_period, get_assignments
 from services.staff_service import list_consultants
 from services.shift_service import list_shifts
@@ -18,6 +19,7 @@ render_sidebar()
 
 user = get_current_user()
 dept_id = get_department_id()
+label   = staff_label(dept_id)
 active_period_id = st.session_state.get("active_rota_period_id")
 
 st.title("📥 Export Rota")
@@ -53,7 +55,7 @@ for a in assignments:
 import pandas as pd
 rows = []
 for c in consultants:
-    row = {"Consultant": c["full_name"]}
+    row = {label: c["full_name"]}
     total = 0
     for code in shift_codes:
         cnt = counts.get((c["id"], code), 0)

@@ -7,9 +7,10 @@ from components.auth_guard import require_login
 from components.sidebar import render_sidebar
 from components.rota_grid import render_rota_grid, build_assignment_map
 from services.auth_service import get_current_user, get_department_id
+from services.dept_service import staff_label_plural
 from services.rota_service import get_rota_period, delete_assignments, bulk_upsert_assignments
 from services.staff_service import list_consultants, list_all_leave_for_period, list_fixed_shifts
-from services.shift_service import list_shifts
+from services.shift_service import list_shifts, list_shift_targets
 from services.rule_service import list_rules
 from services.algorithm_service import generate_rota
 
@@ -17,7 +18,8 @@ require_login()
 render_sidebar()
 
 user = get_current_user()
-dept_id = get_department_id()
+dept_id  = get_department_id()
+label_pl = staff_label_plural(dept_id)
 active_period_id = st.session_state.get("active_rota_period_id")
 
 st.title("⚙️ Generate Rota")
@@ -40,7 +42,7 @@ shifts = list_shifts(dept_id)
 rules = list_rules(dept_id)
 
 if not consultants:
-    st.warning("No consultants configured. Go to **Configure Staff** first.")
+    st.warning(f"No {label_pl.lower()} configured. Go to **Configure Staff** first.")
     st.stop()
 if not shifts:
     st.warning("No shifts configured. Go to **Configure Shifts** first.")
@@ -48,7 +50,7 @@ if not shifts:
 
 # Pre-flight summary
 col1, col2, col3 = st.columns(3)
-col1.metric("Consultants", len(consultants))
+col1.metric(label_pl, len(consultants))
 col2.metric("Shift types", len(shifts))
 col3.metric("Rules", len(rules))
 
@@ -64,9 +66,10 @@ generate_btn = st.button(
 if generate_btn:
     with st.spinner("Generating rota — this may take a few seconds…"):
         leave_entries = list_all_leave_for_period(active_period_id)
-        fixed_shifts = list_fixed_shifts(active_period_id)
+        fixed_shifts_data = list_fixed_shifts(active_period_id)
+        shift_targets = list_shift_targets(dept_id)
         assignments, penalty = generate_rota(
-            period, consultants, shifts, rules, leave_entries, fixed_shifts
+            period, consultants, shifts, rules, leave_entries, fixed_shifts_data, shift_targets
         )
         delete_assignments(active_period_id)
         bulk_upsert_assignments(assignments)

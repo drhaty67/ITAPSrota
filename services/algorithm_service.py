@@ -90,16 +90,23 @@ def _no_weekend_penalty(d: date, proposed_code: Optional[str], no_weekends: bool
 # Target tracking
 # ---------------------------------------------------------------------------
 
-def _build_targets(consultants: list[dict], shifts: list[dict]) -> dict[tuple, int]:
+def _build_targets(consultants: list[dict], shifts: list[dict], shift_targets: list[dict]) -> dict[tuple, int]:
     """
     Return {(consultant_id, shift_code): target_count} adjusted for WTE.
+    Uses per-consultant shift_targets rows; falls back to 0 if not set.
     """
+    # Build lookup from shift_targets table: {(consultant_id, code): count}
+    target_lookup = {
+        (t["consultant_id"], t["shift_code"]): int(t.get("target_count", 0))
+        for t in shift_targets
+    }
     targets: dict[tuple, int] = {}
     for c in consultants:
         wte = float(c.get("wte", 1.0))
         for s in shifts:
-            base = s.get("target_per_consultant") or 0
-            adjusted = round(base * wte)
+            base = target_lookup.get((c["id"], s["code"]), 0)
+            # WTE adjustment: scale linearly, minimum 0
+            adjusted = max(0, round(base * min(wte, 1.0)))
             targets[(c["id"], s["code"])] = adjusted
     return targets
 
@@ -115,6 +122,7 @@ def generate_rota(
     rules: list[dict],
     leave_entries: list[dict],
     fixed_shifts: list[dict],
+    shift_targets: list[dict] | None = None,
 ) -> tuple[list[dict], int]:
     """
     Generate a rota for the given period.
@@ -152,7 +160,7 @@ def generate_rota(
             assignment_map[(fs["consultant_id"], d)] = fs["shift_code"]
 
     # --- targets ---
-    targets = _build_targets(consultants, shifts)
+    targets = _build_targets(consultants, shifts, shift_targets or [])
     counts: dict[tuple, int] = defaultdict(int)
     # Count already-assigned fixed shifts toward targets
     for (cid, d), code in assignment_map.items():
