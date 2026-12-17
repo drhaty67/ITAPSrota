@@ -43,20 +43,20 @@ def render_sidebar() -> None:
         # Navigation links
         if role == "super_admin":
             st.markdown("**Super-Admin**")
-            st.page_link("pages/super_admin/1_Manage_Admins.py",   label="👥 Manage Admins")
-            st.page_link("pages/super_admin/2_All_Rotas.py",        label="🌐 All Rotas")
-            st.page_link("pages/super_admin/3_Access_Requests.py",  label="🔑 Access Requests")
+            st.page_link("pages/10_Manage_Admins.py",   label="👥 Manage Admins")
+            st.page_link("pages/11_All_Rotas.py",        label="🌐 All Rotas")
+            st.page_link("pages/12_Access_Requests.py",  label="🔑 Access Requests")
         else:
             st.markdown("**Navigation**")
-            st.page_link("pages/admin/1_Dashboard.py",      label="🏠 Dashboard")
-            st.page_link("pages/admin/2_Setup_Rota.py",     label="📅 Rota Periods")
-            st.page_link("pages/admin/3_Configure_Staff.py",label="👨‍⚕️ Staff")
-            st.page_link("pages/admin/4_Configure_Shifts.py",label="⏰ Shifts")
-            st.page_link("pages/admin/5_Configure_Rules.py",label="📏 Rules")
-            st.page_link("pages/admin/6_Generate_Rota.py",  label="⚙️ Generate")
-            st.page_link("pages/admin/7_Edit_Rota.py",      label="✏️ Edit")
-            st.page_link("pages/admin/8_Export.py",         label="📥 Export")
-            st.page_link("pages/admin/9_Archive.py",        label="🗄️ Archive")
+            st.page_link("pages/01_Dashboard.py",       label="🏠 Dashboard")
+            st.page_link("pages/02_Setup_Rota.py",      label="📅 Rota Periods")
+            st.page_link("pages/03_Configure_Staff.py", label="👨‍⚕️ Staff")
+            st.page_link("pages/04_Configure_Shifts.py",label="⏰ Shifts")
+            st.page_link("pages/05_Configure_Rules.py", label="📏 Rules")
+            st.page_link("pages/06_Generate_Rota.py",   label="⚙️ Generate")
+            st.page_link("pages/07_Edit_Rota.py",       label="✏️ Edit")
+            st.page_link("pages/08_Export.py",          label="📥 Export")
+            st.page_link("pages/09_Archive.py",         label="🗄️ Archive")
 
         st.divider()
 

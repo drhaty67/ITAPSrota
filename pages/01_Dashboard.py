@@ -181,14 +181,14 @@ st.divider()
 st.subheader("Workflow Quick-Links")
 
 steps = [
-    ("📅 Rota Periods",    "pages/admin/2_Setup_Rota.py",      "Create or select a rota period"),
-    ("👨‍⚕️ Staff",          "pages/admin/3_Configure_Staff.py",  "Add consultants & leave"),
-    ("⏰ Shifts",          "pages/admin/4_Configure_Shifts.py", "Define shift types"),
-    ("📏 Rules",           "pages/admin/5_Configure_Rules.py",  "Set scheduling rules"),
-    ("⚙️ Generate",        "pages/admin/6_Generate_Rota.py",    "Auto-generate the rota"),
-    ("✏️ Edit",            "pages/admin/7_Edit_Rota.py",         "Adjust & finalise"),
-    ("📥 Export",          "pages/admin/8_Export.py",            "Download Excel"),
-    ("🗄️ Archive",         "pages/admin/9_Archive.py",           "Archive & redraft"),
+    ("📅 Rota Periods",    "pages/02_Setup_Rota.py",       "Create or select a rota period"),
+    ("👨‍⚕️ Staff",          "pages/03_Configure_Staff.py",  "Add consultants & leave"),
+    ("⏰ Shifts",          "pages/04_Configure_Shifts.py",  "Define shift types"),
+    ("📏 Rules",           "pages/05_Configure_Rules.py",   "Set scheduling rules"),
+    ("⚙️ Generate",        "pages/06_Generate_Rota.py",     "Auto-generate the rota"),
+    ("✏️ Edit",            "pages/07_Edit_Rota.py",          "Adjust & finalise"),
+    ("📥 Export",          "pages/08_Export.py",             "Download Excel"),
+    ("🗄️ Archive",         "pages/09_Archive.py",            "Archive & redraft"),
 ]
 
 cols = st.columns(4)

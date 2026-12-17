@@ -40,7 +40,7 @@ def logout() -> None:
         pass
     for key in ["user", "session"]:
         st.session_state.pop(key, None)
-    st.switch_page("app.py")
+    st.rerun()
 
 
 # ---------------------------------------------------------------------------
@@ -98,4 +98,4 @@ def restore_session() -> None:
             # Token expired — force re-login
             for key in ["user", "session"]:
                 st.session_state.pop(key, None)
-            st.switch_page("app.py")
+            st.rerun()

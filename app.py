@@ -18,9 +18,9 @@ user = get_current_user()
 if user:
     role = get_current_role()
     if role == "super_admin":
-        st.switch_page("pages/super_admin/1_Manage_Admins.py")
+        st.switch_page("pages/10_Manage_Admins.py")
     else:
-        st.switch_page("pages/admin/1_Dashboard.py")
+        st.switch_page("pages/01_Dashboard.py")
 
 # ------------------------------------------------------------------
 # Login UI
@@ -47,9 +47,9 @@ with tab_login:
             if success:
                 role = get_current_role()
                 if role == "super_admin":
-                    st.switch_page("pages/super_admin/1_Manage_Admins.py")
+                    st.switch_page("pages/10_Manage_Admins.py")
                 else:
-                    st.switch_page("pages/admin/1_Dashboard.py")
+                    st.switch_page("pages/01_Dashboard.py")
 
 with tab_reset:
     st.write("Enter your email address and we'll send you a password reset link.")
