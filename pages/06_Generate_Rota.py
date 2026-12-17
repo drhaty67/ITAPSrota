@@ -101,7 +101,7 @@ if assignments_raw:
         days.append(cur)
         cur += timedelta(days=1)
 
-    render_rota_grid(days, consultants, amap, title="Current Draft Rota")
+    render_rota_grid(days, consultants, shifts, amap, title="Current Draft Rota")
 
     st.divider()
     st.caption("Go to **Edit Rota** to adjust individual assignments or finalise.")

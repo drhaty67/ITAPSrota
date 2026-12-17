@@ -42,6 +42,33 @@ def _is_weekend(d: date) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Weekend/weekday shift compatibility
+# ---------------------------------------------------------------------------
+
+def _build_shift_day_type(shifts: list[dict]) -> dict[str, bool]:
+    """Return {shift_code: is_weekend_shift} from shift definitions."""
+    return {s["code"]: bool(s.get("is_weekend", False)) for s in shifts}
+
+
+def _day_type_violation(
+    d: date,
+    proposed_code: Optional[str],
+    shift_day_type: dict[str, bool],
+) -> int:
+    """
+    Return a hardness-3 penalty if a weekend shift is proposed on a weekday
+    or a weekday shift is proposed on a weekend.  Returns 0 if compatible.
+    """
+    if proposed_code is None:
+        return 0
+    shift_is_weekend = shift_day_type.get(proposed_code, False)
+    day_is_weekend   = _is_weekend(d)
+    if shift_is_weekend != day_is_weekend:
+        return PENALTY_WEIGHT[3]
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Violation checking
 # ---------------------------------------------------------------------------
 
@@ -139,6 +166,9 @@ def generate_rota(
     days = _date_range(start, end)
     shift_codes = [s["code"] for s in shifts]
 
+    # --- shift day-type lookup (enforced as hard constraint) ---
+    shift_day_type = _build_shift_day_type(shifts)
+
     # --- leave lookup: {consultant_id: set of date strings on leave} ---
     leave_lookup: dict[str, set] = defaultdict(set)
     for le in leave_entries:
@@ -188,6 +218,11 @@ def generate_rota(
             random.shuffle(candidates)
 
             for code in candidates:
+                # Hard reject: day-type mismatch (weekend shift on weekday or vice versa)
+                dt_penalty = _day_type_violation(d, code, shift_day_type)
+                if dt_penalty >= PENALTY_WEIGHT[3]:
+                    continue
+
                 # Hard reject: hardness-3 rule violations
                 seq_penalty = _check_sequence_violation(
                     assignment_map, cid, d, code, rules
@@ -212,13 +247,13 @@ def generate_rota(
                 counts[(cid, best_code)] += 1
 
     # --- local search repair (reduce soft penalties) ---
-    total_penalty = _compute_total_penalty(assignment_map, consultants, rules, no_weekends_set)
+    total_penalty = _compute_total_penalty(assignment_map, consultants, rules, no_weekends_set, shift_day_type)
     for _ in range(500):
         if total_penalty == 0:
             break
-        improved = _try_swap(assignment_map, consultants, days, rules, no_weekends_set, leave_lookup)
+        improved = _try_swap(assignment_map, consultants, days, rules, no_weekends_set, leave_lookup, shift_day_type)
         if improved:
-            total_penalty = _compute_total_penalty(assignment_map, consultants, rules, no_weekends_set)
+            total_penalty = _compute_total_penalty(assignment_map, consultants, rules, no_weekends_set, shift_day_type)
 
     # --- build output list ---
     assignments = []
@@ -239,11 +274,13 @@ def _compute_total_penalty(
     consultants: list[dict],
     rules: list[dict],
     no_weekends_set: set,
+    shift_day_type: dict[str, bool],
 ) -> int:
     total = 0
     for (cid, d), code in assignment_map.items():
         total += _check_sequence_violation(assignment_map, cid, d, code, rules)
         total += _no_weekend_penalty(d, code, cid in no_weekends_set)
+        total += _day_type_violation(d, code, shift_day_type)
     return total
 
 
@@ -254,6 +291,7 @@ def _try_swap(
     rules: list[dict],
     no_weekends_set: set,
     leave_lookup: dict,
+    shift_day_type: dict[str, bool],
 ) -> bool:
     """
     Try a random pair swap; keep it if it reduces the penalty.
@@ -280,16 +318,20 @@ def _try_swap(
     cur = (
         _check_sequence_violation(assignment_map, c1, d, code1, rules)
         + _no_weekend_penalty(d, code1, c1 in no_weekends_set)
+        + _day_type_violation(d, code1, shift_day_type)
         + _check_sequence_violation(assignment_map, c2, d, code2, rules)
         + _no_weekend_penalty(d, code2, c2 in no_weekends_set)
+        + _day_type_violation(d, code2, shift_day_type)
     )
 
     # Compute proposed penalty after swap
     prop = (
         _check_sequence_violation(assignment_map, c1, d, code2, rules)
         + _no_weekend_penalty(d, code2, c1 in no_weekends_set)
+        + _day_type_violation(d, code2, shift_day_type)
         + _check_sequence_violation(assignment_map, c2, d, code1, rules)
         + _no_weekend_penalty(d, code1, c2 in no_weekends_set)
+        + _day_type_violation(d, code1, shift_day_type)
     )
 
     if prop < cur:
@@ -311,12 +353,26 @@ def validate_assignment(
     proposed_code: Optional[str],
     rules: list[dict],
     no_weekends: bool,
+    shift_day_type: dict[str, bool] | None = None,
 ) -> list[dict]:
     """
     Return a list of rule violations for a proposed assignment.
     Each violation: {'rule': rule_dict, 'penalty': int}
     """
     violations = []
+
+    # Day-type check: weekend shift on weekday or weekday shift on weekend
+    if shift_day_type and proposed_code:
+        if _day_type_violation(check_date, proposed_code, shift_day_type) >= PENALTY_WEIGHT[3]:
+            day_type = "weekend" if _is_weekend(check_date) else "weekday"
+            shift_type = "weekend" if shift_day_type.get(proposed_code) else "weekday"
+            violations.append({
+                "rule": {
+                    "description": f"Cannot assign a {shift_type} shift on a {day_type}",
+                    "hardness": 3,
+                },
+                "penalty": PENALTY_WEIGHT[3],
+            })
     for rule in rules:
         pre = rule.get("preceding_shift_code")
         fol = rule.get("following_shift_code")

@@ -81,7 +81,7 @@ while cur <= end:
     days.append(cur)
     cur += timedelta(days=1)
 
-render_rota_grid(days, consultants, amap, title="Rota Preview")
+render_rota_grid(days, consultants, shifts, amap, title="Rota Preview")
 
 st.divider()
 

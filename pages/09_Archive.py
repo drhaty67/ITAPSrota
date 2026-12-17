@@ -125,7 +125,7 @@ if viewing_id:
             while cur <= end:
                 days.append(cur)
                 cur += timedelta(days=1)
-            render_rota_grid(days, archived_consultants, amap, title="Archived Rota")
+            render_rota_grid(days, archived_consultants, archived_shifts, amap, title="Archived Rota")
         else:
             st.info("No assignment data in this archive.")
 

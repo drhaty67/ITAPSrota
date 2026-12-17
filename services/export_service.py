@@ -95,65 +95,91 @@ def generate_excel(
     ws_rota = wb.active
     ws_rota.title = "Rota"
 
-    header_fill = _make_fill(HEADER_FILL_HEX)
-    header_font = Font(bold=True, color="FFFFFF", size=11)
+    header_fill  = _make_fill(HEADER_FILL_HEX)
+    header_font  = Font(bold=True, color="FFFFFF", size=11)
     header_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
-    border = _thin_border()
+    border       = _thin_border()
+    GREY_FILL    = _make_fill("EEEEEE")   # greyed-out cell for incompatible day type
 
     # Row 1: Period label
     ws_rota.cell(1, 1, rota_period.get("label", "Rota")).font = Font(bold=True, size=13)
 
-    # Row 2: Column headers — Date | Shift A col … | Consultant colour key
-    # Layout: col 1 = Date, then one column per consultant
+    # Row 2: Column headers — Date | shift_code …
     header_row = 2
-    ws_rota.cell(header_row, 1, "Date").fill = header_fill
-    ws_rota.cell(header_row, 1).font = header_font
-    ws_rota.cell(header_row, 1).alignment = header_align
+    ws_rota.cell(header_row, 1, "Date").fill   = header_fill
+    ws_rota.cell(header_row, 1).font           = header_font
+    ws_rota.cell(header_row, 1).alignment      = header_align
+    ws_rota.column_dimensions["A"].width       = 16
+    ws_rota.row_dimensions[header_row].height  = 30
 
-    for col_idx, c in enumerate(consultants, start=2):
-        cell = ws_rota.cell(header_row, col_idx, c["full_name"])
-        cell.fill = _make_fill(c.get("colour_hex", "4472C4"))
-        cell.font = Font(
-            bold=True,
-            color=_text_colour_for_bg(c.get("colour_hex", "4472C4")),
-            size=10,
-        )
-        cell.alignment = header_align
-        cell.border = border
-        ws_rota.column_dimensions[get_column_letter(col_idx)].width = 14
+    for col_idx, code in enumerate(shift_codes, start=2):
+        name = shift_name_map.get(code, "")
+        cell = ws_rota.cell(header_row, col_idx, f"{code}\n{name}")
+        cell.fill      = header_fill
+        cell.font      = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border    = border
+        ws_rota.column_dimensions[get_column_letter(col_idx)].width = 22
+        ws_rota.row_dimensions[header_row].height = 36
 
-    ws_rota.column_dimensions["A"].width = 14
-    ws_rota.row_dimensions[header_row].height = 30
+    # Build inverted lookup: {(date_str, shift_code): [consultant, ...]}
+    cell_consultants: dict[tuple, list[dict]] = defaultdict(list)
+    cons_map = {c["id"]: c for c in consultants}
+    for a in assignments:
+        code = a.get("shift_code")
+        if code:
+            c = cons_map.get(a["consultant_id"])
+            if c:
+                cell_consultants[(a["assignment_date"], code)].append(c)
 
-    # Data rows
+    # Data rows — one per date
     for row_offset, d in enumerate(days):
-        row = header_row + 1 + row_offset
-        is_we = d.weekday() >= 5
+        row    = header_row + 1 + row_offset
+        is_we  = d.weekday() >= 5
         row_bg = WEEKEND_FILL_HEX if is_we else "FFFFFF"
 
         # Date cell
         date_cell = ws_rota.cell(row, 1, d.strftime("%a %d %b %Y"))
-        date_cell.fill = _make_fill(row_bg)
-        date_cell.font = Font(bold=is_we, size=10)
+        date_cell.fill      = _make_fill(row_bg)
+        date_cell.font      = Font(bold=is_we, size=10)
         date_cell.alignment = Alignment(horizontal="left", vertical="center")
-        date_cell.border = border
+        date_cell.border    = border
 
-        for col_idx, c in enumerate(consultants, start=2):
-            code = amap.get((c["id"], d.isoformat()))
-            if code:
-                bg = c.get("colour_hex", "4472C4")
-                text_col = _text_colour_for_bg(bg)
-                display = code
+        for col_idx, code in enumerate(shift_codes, start=2):
+            shift_is_weekend = code in weekend_shift_codes
+
+            # Grey out cells where the shift type doesn't match the day type
+            if shift_is_weekend != is_we:
+                cell = ws_rota.cell(row, col_idx, "")
+                cell.fill   = GREY_FILL
+                cell.border = border
+                continue
+
+            names_in_cell = cell_consultants.get((d.isoformat(), code), [])
+            if names_in_cell:
+                # Join multiple names with line breaks
+                display = "\n".join(c["full_name"] for c in names_in_cell)
+                # Use the first consultant's colour; multi-person cells get the row bg
+                if len(names_in_cell) == 1:
+                    bg       = names_in_cell[0].get("colour_hex", "4472C4")
+                    text_col = _text_colour_for_bg(bg)
+                else:
+                    bg       = row_bg
+                    text_col = "000000"
             else:
-                bg = row_bg
+                display  = ""
+                bg       = row_bg
                 text_col = "AAAAAA"
-                display = ""
 
             cell = ws_rota.cell(row, col_idx, display)
-            cell.fill = _make_fill(bg)
-            cell.font = Font(color=text_col, size=10, bold=bool(code))
-            cell.alignment = Alignment(horizontal="center", vertical="center")
-            cell.border = border
+            cell.fill      = _make_fill(bg)
+            cell.font      = Font(color=text_col, size=10,
+                                  bold=bool(names_in_cell and len(names_in_cell) == 1))
+            cell.alignment = Alignment(horizontal="center", vertical="center",
+                                       wrap_text=True)
+            cell.border    = border
+
+        ws_rota.row_dimensions[row].height = 18
 
     # Freeze header rows
     ws_rota.freeze_panes = ws_rota.cell(header_row + 1, 2)
