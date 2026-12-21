@@ -30,6 +30,7 @@ from services.swap_service import (
     occupant,
     plan_assign,
     plan_move,
+    plan_remove,
     source_block,
     span_text,
     target_block,
@@ -274,6 +275,19 @@ def move_dialog(cid: str, code: str, d: date) -> None:
     if b2.button("Cancel", use_container_width=True):
         st.session_state["edit_grid_ver"] = st.session_state.get("edit_grid_ver", 0) + 1
         st.rerun()
+
+    # Remove instead of moving. Uses the same "this day / whole block" choice as above.
+    st.divider()
+    st.markdown("**Or remove them from this shift** (it will be left uncovered)")
+    if st.button(
+        f"🗑 Remove {names.get(cid, '?')} from {code} on {span_text(src_dates)}",
+        use_container_width=True,
+    ):
+        _apply(
+            plan_remove(amap, cid, code, src_dates, names),
+            f"Removed {names.get(cid, '?')} from {code} on {span_text(src_dates)}. "
+            "Click the empty shift to choose someone to cover it.",
+        )
 
 
 @st.dialog("Cover an empty shift", width="large")

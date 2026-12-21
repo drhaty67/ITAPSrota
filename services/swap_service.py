@@ -231,6 +231,23 @@ def plan_move(
 
 
 # ---------------------------------------------------------------------------
+# Remove a doctor from a shift
+# ---------------------------------------------------------------------------
+
+def plan_remove(amap: dict, cid: str, code: str, dates: list[date], names: dict) -> dict:
+    """Take doctor `cid` off shift `code` on the given dates, leaving the shift empty."""
+    dates = sorted(d for d in dates if amap.get((cid, d)) == code)
+    if not dates:
+        return {"changes": [], "summary": [], "errors": [f"{names.get(cid, '?')} is not on {code} on those dates."], "warnings": []}
+    return {
+        "changes": [{"consultant_id": cid, "date": d, "shift_code": None} for d in dates],
+        "summary": [f"{names.get(cid, '?')}: removed from {code} on {span_text(dates)}"],
+        "errors": [],
+        "warnings": [f"{code} on {span_text(dates)} will be left uncovered."],
+    }
+
+
+# ---------------------------------------------------------------------------
 # Fill an empty shift
 # ---------------------------------------------------------------------------
 
