@@ -46,11 +46,8 @@ st.info(f"**Period:** {period['label']} ({period['start_date']} → {period['end
 st.subheader("Shift Count Summary")
 
 shift_codes = [s["code"] for s in shifts]
-counts: dict[tuple, int] = defaultdict(int)
-for a in assignments:
-    code = a.get("shift_code")
-    if code:
-        counts[(a["consultant_id"], code)] += 1
+from utils.shift_calendar import count_shifts
+counts = count_shifts(assignments, shifts)  # a block counts once
 
 import pandas as pd
 rows = []
@@ -92,7 +89,7 @@ st.subheader("Download Excel")
 
 if st.button("Generate Excel File", type="primary", use_container_width=True):
     with st.spinner("Building Excel file…"):
-        xlsx_bytes = generate_excel(period, consultants, shifts, assignments)
+        xlsx_bytes = generate_excel(period, consultants, shifts, assignments, label)
 
     filename = f"ITAPSrota_{period['label'].replace(' ', '_')}.xlsx"
     st.download_button(

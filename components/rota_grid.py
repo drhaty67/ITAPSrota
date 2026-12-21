@@ -11,6 +11,8 @@ A shift code column only appears on days appropriate to it:
 import streamlit as st
 from datetime import date
 
+from utils.shift_calendar import shift_applies_on
+
 WEEKEND_BG  = "FFF3E0"   # warm light orange for weekend rows
 WEEKDAY_BG  = "FFFFFF"
 HEADER_BG   = "2F5496"
@@ -55,10 +57,8 @@ def render_rota_grid(
         st.info("No shifts configured.")
         return
 
-    # Separate shifts by type
-    weekday_shift_codes  = [s["code"] for s in shifts if not s.get("is_weekend")]
-    weekend_shift_codes  = [s["code"] for s in shifts if s.get("is_weekend")]
-    all_shift_codes      = [s["code"] for s in shifts]  # preserves definition order
+    all_shift_codes = [s["code"] for s in shifts]  # preserves definition order
+    shift_by_code   = {s["code"]: s for s in shifts}
 
     # Reverse lookup: consultant_id → dict
     consultant_map = {c["id"]: c for c in consultants}
@@ -89,16 +89,14 @@ def render_rota_grid(
     rows_html = ""
     for d in days:
         is_we   = d.weekday() >= 5
-        row_bg  = WEEKEND_BG if is_we else WEEKDAY_BG
+        row_bg  = f"#{WEEKEND_BG if is_we else WEEKDAY_BG}"
         we_bold = "bold" if is_we else "normal"
         date_label = d.strftime("%a %d %b %Y")
 
         cells_html = ""
         for code in all_shift_codes:
-            shift_is_weekend = code in weekend_shift_codes
-
-            # A weekend shift column on a weekday row (or vice versa) → grey out
-            if shift_is_weekend != is_we:
+            # Shift does not run on this day (wrong day type, or outside its block) → grey out
+            if not shift_applies_on(shift_by_code[code], d):
                 cells_html += (
                     f'<td style="background:#f0f0f0;border:1px solid #ddd;'
                     f'text-align:center;padding:3px 6px;">'
@@ -133,7 +131,7 @@ def render_rota_grid(
         rows_html += (
             f'<tr>'
             f'<td style="padding:4px 10px;font-weight:{we_bold};'
-            f'background:{row_bg};border:1px solid #ddd;white-space:nowrap;">'
+            f'background:{row_bg};color:#222222;border:1px solid #ddd;white-space:nowrap;">'
             f'{"🗓 " if is_we else ""}{date_label}</td>'
             f'{cells_html}'
             f'</tr>'

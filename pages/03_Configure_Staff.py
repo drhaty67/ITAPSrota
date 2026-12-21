@@ -15,8 +15,9 @@ from services.staff_service import (
     update_consultant,
     deactivate_consultant,
     list_leave,
-    add_leave,
-    delete_leave,
+    add_leave_range,
+    delete_leave_ids,
+    group_leave_ranges,
     upsert_fixed_shift,
     list_fixed_shifts,
     delete_fixed_shift,
@@ -78,21 +79,11 @@ consultants = list_consultants(dept_id)
 if consultants:
     st.subheader(label_pl)
     for c in consultants:
-        with st.expander(f"🩺 {c['full_name']}  •  WTE {c['wte']}"):
+        with st.expander(f"🩺 {c['full_name']}"):
 
             # Edit basic details
             with st.form(f"edit_consultant_{c['id']}"):
-                col1, col2 = st.columns(2)
-                new_name = col1.text_input("Full name", value=c["full_name"])
-                # WTE 0.1 – 2.0 in steps of 0.1
-                wte_options = [round(x * 0.1, 1) for x in range(1, 21)]  # 0.1 … 2.0
-                current_wte = round(float(c["wte"]), 1)
-                wte_index = wte_options.index(current_wte) if current_wte in wte_options else 9
-                new_wte = col2.selectbox(
-                    "WTE", options=wte_options, index=wte_index,
-                    format_func=lambda x: f"{x:.1f}",
-                    key=f"wte_{c['id']}",
-                )
+                new_name = st.text_input("Full name", value=c["full_name"])
                 new_instructions = st.text_area(
                     "Special instructions", value=c.get("special_instructions") or ""
                 )
@@ -101,7 +92,6 @@ if consultants:
             if save_btn:
                 update_consultant(c["id"], {
                     "full_name": new_name,
-                    "wte": new_wte,
                     "special_instructions": new_instructions or None,
                     "no_weekends": new_no_we,
                 })
@@ -109,38 +99,54 @@ if consultants:
                 st.rerun()
 
             if period:
-                # Leave entries
+                # Leave entries, shown as date ranges
                 st.markdown("**Leave in this period**")
-                leave_entries = list_leave(c["id"], active_period_id)
-                if leave_entries:
-                    for le in leave_entries:
+                leave_ranges = group_leave_ranges(list_leave(c["id"], active_period_id))
+                if leave_ranges:
+                    for lr in leave_ranges:
                         col_a, col_b = st.columns([3, 1])
-                        col_a.write(f"{le['leave_date']}  —  {le['leave_type'].replace('_', ' ').title()}")
-                        if col_b.button("Remove", key=f"rm_leave_{le['id']}"):
-                            delete_leave(le["id"])
+                        span = (
+                            lr["start"].strftime("%a %d %b %Y")
+                            if lr["start"] == lr["end"]
+                            else f"{lr['start'].strftime('%a %d %b %Y')} to {lr['end'].strftime('%a %d %b %Y')}"
+                        )
+                        n = len(lr["ids"])
+                        col_a.write(
+                            f"{span}  —  {lr['leave_type'].replace('_', ' ').title()} "
+                            f"({n} day{'s' if n != 1 else ''})"
+                        )
+                        if col_b.button("Remove", key=f"rm_leave_{lr['ids'][0]}"):
+                            delete_leave_ids(lr["ids"])
                             st.rerun()
                 else:
                     st.caption("No leave recorded.")
 
+                p_start = date.fromisoformat(period["start_date"])
+                p_end = date.fromisoformat(period["end_date"])
                 with st.form(f"add_leave_{c['id']}"):
-                    col_x, col_y = st.columns(2)
+                    col_x, col_y, col_z = st.columns(3)
                     leave_type = col_x.selectbox(
                         "Leave type",
                         options=["annual", "study", "not_on_call"],
                         format_func=lambda x: x.replace("_", " ").title(),
                         key=f"lt_{c['id']}",
                     )
-                    leave_date = col_y.date_input(
-                        "Date",
-                        min_value=date.fromisoformat(period["start_date"]),
-                        max_value=date.fromisoformat(period["end_date"]),
-                        key=f"ld_{c['id']}",
+                    leave_from = col_y.date_input(
+                        "From", value=p_start, min_value=p_start, max_value=p_end,
+                        key=f"lfrom_{c['id']}",
                     )
-                    add_leave_btn = st.form_submit_button("Add leave date")
+                    leave_to = col_z.date_input(
+                        "To (inclusive)", value=p_start, min_value=p_start, max_value=p_end,
+                        key=f"lto_{c['id']}",
+                    )
+                    add_leave_btn = st.form_submit_button("Add leave")
                 if add_leave_btn:
-                    add_leave(c["id"], active_period_id, leave_type, leave_date.isoformat())
-                    st.success("Leave added.")
-                    st.rerun()
+                    if leave_to < leave_from:
+                        st.warning("The 'To' date must be on or after the 'From' date.")
+                    else:
+                        n = add_leave_range(c["id"], active_period_id, leave_type, leave_from, leave_to)
+                        st.success(f"Leave added ({n} day{'s' if n != 1 else ''}).")
+                        st.rerun()
 
                 # Fixed / preference shifts
                 st.markdown("**Fixed / Preference Shifts**")
@@ -197,13 +203,7 @@ st.divider()
 st.subheader(f"Add New {label}")
 
 with st.form("add_consultant_form"):
-    col1, col2 = st.columns(2)
-    new_name = col1.text_input("Full name")
-    wte_options = [round(x * 0.1, 1) for x in range(1, 21)]
-    new_wte = col2.selectbox(
-        "WTE", options=wte_options, index=9,   # default 1.0
-        format_func=lambda x: f"{x:.1f}",
-    )
+    new_name = st.text_input("Full name")
     new_instructions = st.text_area("Special instructions (optional)")
     new_no_we = st.checkbox("No weekends")
     add_btn = st.form_submit_button(f"Add {label}", use_container_width=True)
@@ -212,6 +212,10 @@ if add_btn:
     if not new_name:
         st.warning(f"Please enter the {label.lower()}'s full name.")
     else:
-        create_consultant(dept_id, new_name, new_wte, new_instructions or None, new_no_we)
+        create_consultant(
+            dept_id, new_name,
+            special_instructions=new_instructions or None,
+            no_weekends=new_no_we,
+        )
         st.success(f"{new_name} added.")
         st.rerun()

@@ -53,7 +53,8 @@ st.divider()
 st.subheader(f"1. Shift Targets per {label}")
 st.caption(
     f"Set how many of each shift type each {label.lower()} should work over the rota period. "
-    "WTE is taken into account by the algorithm — targets here are the full-time equivalent count."
+    "For block shifts, count blocks (a 7-day block counts as 1). "
+    "Leave a shift at 0 for everyone to share it out evenly."
 )
 
 if not consultants:

@@ -86,11 +86,8 @@ else:
     if assignments and consultants and shifts:
         import pandas as pd
         shift_codes = [s["code"] for s in shifts]
-        counts: dict[tuple, int] = defaultdict(int)
-        for a in assignments:
-            code = a.get("shift_code")
-            if code:
-                counts[(a["consultant_id"], code)] += 1
+        from utils.shift_calendar import count_shifts
+        counts = count_shifts(assignments, shifts)  # a block counts once
 
         rows = []
         for c in consultants:

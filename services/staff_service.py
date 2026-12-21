@@ -38,7 +38,7 @@ def list_consultants(department_id: str, active_only: bool = True) -> list[dict]
 def create_consultant(
     department_id: str,
     full_name: str,
-    wte: float,
+    wte: float = 1.0,   # no longer shown in the UI; column kept for compatibility
     special_instructions: Optional[str] = None,
     no_weekends: bool = False,
 ) -> dict:
@@ -96,6 +96,57 @@ def add_leave(
 def delete_leave(leave_id: str) -> None:
     client = get_supabase()
     client.table("leave_entries").delete().eq("id", leave_id).execute()
+
+
+def add_leave_range(
+    consultant_id: str,
+    rota_period_id: str,
+    leave_type: str,
+    start_date,
+    end_date,
+) -> int:
+    """Record leave for every date from start_date to end_date inclusive. Returns days added."""
+    from datetime import timedelta
+    rows = []
+    d = start_date
+    while d <= end_date:
+        rows.append({
+            "consultant_id": consultant_id,
+            "rota_period_id": rota_period_id,
+            "leave_type": leave_type,
+            "leave_date": d.isoformat(),
+        })
+        d += timedelta(days=1)
+    if rows:
+        get_supabase().table("leave_entries").upsert(
+            rows, on_conflict="consultant_id,rota_period_id,leave_type,leave_date"
+        ).execute()
+    return len(rows)
+
+
+def delete_leave_ids(leave_ids: list[str]) -> None:
+    """Delete several leave entries at once (used to remove a whole range)."""
+    if leave_ids:
+        get_supabase().table("leave_entries").delete().in_("id", leave_ids).execute()
+
+
+def group_leave_ranges(leave_entries: list[dict]) -> list[dict]:
+    """
+    Collapse single-day leave rows into consecutive ranges of the same type.
+    Returns [{'leave_type', 'start', 'end', 'ids'}], sorted by start date.
+    """
+    from datetime import date, timedelta
+    rows = sorted(leave_entries, key=lambda r: (r["leave_type"], r["leave_date"]))
+    ranges: list[dict] = []
+    for r in rows:
+        d = date.fromisoformat(r["leave_date"])
+        last = ranges[-1] if ranges else None
+        if last and last["leave_type"] == r["leave_type"] and last["end"] + timedelta(days=1) == d:
+            last["end"] = d
+            last["ids"].append(r["id"])
+        else:
+            ranges.append({"leave_type": r["leave_type"], "start": d, "end": d, "ids": [r["id"]]})
+    return sorted(ranges, key=lambda x: x["start"])
 
 
 def list_all_leave_for_period(rota_period_id: str) -> list[dict]:

@@ -22,6 +22,8 @@ from openpyxl.styles import (
 )
 from openpyxl.utils import get_column_letter
 
+from utils.shift_calendar import count_shifts, shift_applies_on
+
 WEEKEND_FILL_HEX = "FFD9B3"   # row background for weekend dates
 HEADER_FILL_HEX  = "2F5496"   # dark blue header
 OFF_TEXT         = ""
@@ -52,6 +54,7 @@ def generate_excel(
     consultants: list[dict],
     shifts: list[dict],
     assignments: list[dict],
+    staff_label: str = "Consultant",
 ) -> bytes:
     """
     Build and return the Excel workbook as bytes.
@@ -87,7 +90,7 @@ def generate_excel(
     # Shift codes list (preserves order)
     shift_codes = [s["code"] for s in shifts]
     shift_name_map = {s["code"]: s["name"] for s in shifts}
-    weekend_shift_codes = {s["code"] for s in shifts if s.get("is_weekend")}
+    shift_by_code = {s["code"]: s for s in shifts}
 
     # -----------------------------------------------------------------------
     # TAB 1: Rota Grid
@@ -146,10 +149,8 @@ def generate_excel(
         date_cell.border    = border
 
         for col_idx, code in enumerate(shift_codes, start=2):
-            shift_is_weekend = code in weekend_shift_codes
-
-            # Grey out cells where the shift type doesn't match the day type
-            if shift_is_weekend != is_we:
+            # Grey out cells where the shift does not run on this day
+            if not shift_applies_on(shift_by_code[code], d):
                 cell = ws_rota.cell(row, col_idx, "")
                 cell.fill   = GREY_FILL
                 cell.border = border
@@ -189,15 +190,11 @@ def generate_excel(
     # -----------------------------------------------------------------------
     ws_dash = wb.create_sheet(title="Dashboard")
 
-    # Count shifts per consultant per code
-    counts: dict[tuple, int] = defaultdict(int)
-    for a in assignments:
-        code = a.get("shift_code")
-        if code:
-            counts[(a["consultant_id"], code)] += 1
+    # Count shifts per consultant per code (a block counts once)
+    counts = count_shifts(assignments, shifts)
 
     # Header row
-    ws_dash.cell(1, 1, "Consultant").fill = header_fill
+    ws_dash.cell(1, 1, staff_label).fill = header_fill
     ws_dash.cell(1, 1).font = header_font
     ws_dash.cell(1, 1).alignment = header_align
     ws_dash.column_dimensions["A"].width = 22

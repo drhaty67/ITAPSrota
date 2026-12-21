@@ -46,7 +46,6 @@ consultants = list_consultants(dept_id)
 shifts = list_shifts(dept_id)
 rules = list_rules(dept_id)
 no_weekends_map  = {c["id"]: c.get("no_weekends", False) for c in consultants}
-shift_day_type   = {s["code"]: bool(s.get("is_weekend", False)) for s in shifts}
 
 if not consultants or not shifts:
     st.warning(f"Please configure {label_pl.lower()} and shifts before editing.")
@@ -59,9 +58,7 @@ if not assignments_raw:
 
 amap = build_assignment_map(assignments_raw)
 
-# Shift code options split by day type — built per row in the loop
-weekday_options = ["(off)"] + [s["code"] for s in shifts if not s.get("is_weekend")]
-weekend_options = ["(off)"] + [s["code"] for s in shifts if s.get("is_weekend")]
+from utils.shift_calendar import shift_applies_on
 
 start = date.fromisoformat(period["start_date"])
 end = date.fromisoformat(period["end_date"])
@@ -79,7 +76,7 @@ st.info(f"**Period:** {period['label']} ({period['start_date']} → {period['end
 all_violations = []
 for (cid, d), code in amap.items():
     no_we = no_weekends_map.get(cid, False)
-    viols = validate_assignment(amap, cid, d, code, rules, no_we, shift_day_type)
+    viols = validate_assignment(amap, cid, d, code, rules, no_we, shifts)
     for v in viols:
         all_violations.append((cid, d, code, v))
 
@@ -110,8 +107,8 @@ for d in days:
     is_we = d.weekday() >= 5
     day_label = d.strftime("%A %d %b %Y")
     bg_colour = "#FFF3E0" if is_we else "#F9F9F9"
-    # Only offer shifts appropriate to the day type
-    day_shift_options = weekend_options if is_we else weekday_options
+    # Only offer shifts that run on this day (day type and block days)
+    day_shift_options = ["(off)"] + [s["code"] for s in shifts if shift_applies_on(s, d)]
 
     with st.container():
         st.markdown(
@@ -130,7 +127,7 @@ for d in days:
             )
             # Check violations for this cell
             no_we = no_weekends_map.get(c["id"], False)
-            cell_violations = validate_assignment(amap, c["id"], d, current_code, rules, no_we, shift_day_type)
+            cell_violations = validate_assignment(amap, c["id"], d, current_code, rules, no_we, shifts)
             label_suffix = " ⚠️" if cell_violations else ""
 
             new_code = cols[i].selectbox(

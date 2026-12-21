@@ -68,22 +68,30 @@ if generate_btn:
         leave_entries = list_all_leave_for_period(active_period_id)
         fixed_shifts_data = list_fixed_shifts(active_period_id)
         shift_targets = list_shift_targets(dept_id)
-        assignments, penalty = generate_rota(
+        assignments, penalty, gen_warnings = generate_rota(
             period, consultants, shifts, rules, leave_entries, fixed_shifts_data, shift_targets
         )
         delete_assignments(active_period_id)
         bulk_upsert_assignments(assignments)
 
-    if penalty == 0:
-        st.success("✅ Rota generated with no rule violations.")
-    else:
-        st.warning(
-            f"⚠️ Rota generated with a soft-rule penalty score of **{penalty}**. "
-            "Review the rota on the Edit page and adjust if needed."
-        )
-
-    st.session_state["rota_generated"] = True
+    # Keep the result across the rerun so it can be shown below
+    st.session_state["gen_result"] = {"penalty": penalty, "warnings": gen_warnings}
     st.rerun()
+
+gen_result = st.session_state.pop("gen_result", None)
+if gen_result:
+    if not gen_result["warnings"] and gen_result["penalty"] == 0:
+        st.success("✅ Rota generated. Every shift is covered and no rules are broken.")
+    else:
+        if gen_result["penalty"]:
+            st.warning(
+                f"Rota generated with a soft-rule penalty of **{gen_result['penalty']}** "
+                "(some hardness 1–2 rules could not be met)."
+            )
+        if gen_result["warnings"]:
+            with st.expander(f"⚠️ {len(gen_result['warnings'])} issue(s) to review", expanded=True):
+                for w in gen_result["warnings"]:
+                    st.write(f"- {w}")
 
 # ------------------------------------------------------------------
 # Display the current draft if it exists
