@@ -25,7 +25,7 @@ if user:
 # ------------------------------------------------------------------
 # Login UI
 # ------------------------------------------------------------------
-st.image("/Users/hakeemyusuff/Documents/UHL/Rota/NHS Leicester clinical header lockup.png", width=360)
+st.image("", width=360)
 st.title("ITAPS rota maker")
 st.caption("Medical Rota Administration System")
 st.divider()
