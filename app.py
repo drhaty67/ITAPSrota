@@ -4,6 +4,8 @@ ITAPSrota — Entry point / Login page.
 This is the root page Streamlit renders first.
 Authenticated users are routed to their role-appropriate dashboard.
 """
+from pathlib import Path
+
 import streamlit as st
 from services.auth_service import login, request_password_reset, get_current_user, get_current_role
 
@@ -25,7 +27,9 @@ if user:
 # ------------------------------------------------------------------
 # Login UI
 # ------------------------------------------------------------------
-st.image("https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/NHS_Logo.svg/320px-NHS_Logo.svg.png", width=360)
+LOGO_PATH = Path(__file__).parent / "assets" / "uhl_itaps_logo.png"
+if LOGO_PATH.exists():
+    st.image(str(LOGO_PATH), use_container_width=True)
 st.title("ITAPS rota maker")
 st.caption("Medical Rota Administration System")
 st.divider()
