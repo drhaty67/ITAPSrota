@@ -106,14 +106,16 @@ consultant_list = consultants  # preserves order
 for d in days:
     is_we = d.weekday() >= 5
     day_label = d.strftime("%A %d %b %Y")
-    bg_colour = "#FFF3E0" if is_we else "#F9F9F9"
+    bg_colour  = "#FFE0B2" if is_we else "#E8EEF7"   # orange for weekends, pale blue for weekdays
+    edge_colour = "#E65100" if is_we else "#2F5496"
     # Only offer shifts that run on this day (day type and block days)
     day_shift_options = ["(off)"] + [s["code"] for s in shifts if shift_applies_on(s, d)]
 
     with st.container():
         st.markdown(
-            f'<div style="background:{bg_colour};padding:4px 8px;'
-            f'border-radius:4px;font-weight:{"bold" if is_we else "normal"};">'
+            f'<div style="background:{bg_colour};color:#1A1A1A;padding:6px 10px;'
+            f'border-left:5px solid {edge_colour};border-radius:4px;'
+            f'margin-top:10px;font-size:15px;font-weight:600;">'
             f'{"🗓 " if is_we else ""}{day_label}</div>',
             unsafe_allow_html=True,
         )
