@@ -8,7 +8,7 @@ import streamlit as st
 from services.auth_service import login, request_password_reset, get_current_user, get_current_role
 
 st.set_page_config(
-    page_title="ITAPSrota",
+    page_title="ITAPS rota maker",
     page_icon="🏥",
     layout="centered",
 )
@@ -26,7 +26,7 @@ if user:
 # Login UI
 # ------------------------------------------------------------------
 st.image("https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/NHS_Logo.svg/320px-NHS_Logo.svg.png", width=120)
-st.title("ITAPSrota")
+st.title("ITAPS rota maker")
 st.caption("Medical Rota Administration System")
 st.divider()
 
